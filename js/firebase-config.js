@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CLAT MOCK-1 — Firebase Configuration  (js/firebase-config.js)
+   CLAT GK SECTION TEST — Firebase Configuration  (js/firebase-config.js)
    FIX 1: firebaseConfig is now EXPORTED (app.js imports it).
    FIX 2: isFirebaseConfigured() no longer compares your keys to themselves.
    ========================================================================== */
@@ -15,7 +15,7 @@ export const firebaseConfig = {
 };
 
 // Firestore collection: one document per candidate, document ID = mobile number
-export const COLLECTION_NAME = "clat_mock_1_attempts";
+export const COLLECTION_NAME = "clat_gk_attempts";
 
 export function isFirebaseConfigured() {
   const key = String(firebaseConfig.apiKey || "");

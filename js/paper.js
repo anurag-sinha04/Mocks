@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CLAT MOCK-1 — Question booklet generator  (js/paper.js)
+   CLAT GK SECTION TEST — Question booklet generator  (js/paper.js)
    Produces a real-CLAT style booklet: cover page with instructions,
    contents table, Section pages with Roman-numbered passages, (A)(B)(C)(D)
    options, page footers. Print window -> "Save as PDF".
@@ -8,6 +8,7 @@
            'full'      annotated + your answers + answer key + analytics
    ========================================================================== */
 import { renderParagraph } from './annotate.js';
+import { TOTAL_EXAM_SECONDS } from './questions.js';
 
 const L = ['A', 'B', 'C', 'D'];
 const esc = (s) =>
@@ -33,7 +34,7 @@ const fmtDur = (s) => {
   return h ? `${h}h ${m}m ${sec}s` : m ? `${m}m ${sec}s` : `${sec}s`;
 };
 
-export function buildPaperHtml({ mode, QUESTIONS, CLAT_SECTIONS, candidate, result, meta, rec, insights = [], timeRows = [], title = 'CLAT MOCK-1' }) {
+export function buildPaperHtml({ mode, QUESTIONS, CLAT_SECTIONS, candidate, result, meta, rec, insights = [], timeRows = [], title = 'CLAT GK SECTION TEST' }) {
   const full = mode === 'full';
   const showAnn = mode === 'annotated' || full;
   const annotations = rec?.annotations || {};
@@ -48,15 +49,15 @@ export function buildPaperHtml({ mode, QUESTIONS, CLAT_SECTIONS, candidate, resu
     <div class="field"><span>2.&nbsp;&nbsp;<b>Admit Card Number :</b></span><span class="line">${esc(candidate.mobile)}</span></div>
 
     <div class="itc">INSTRUCTIONS TO CANDIDATES</div>
-    <div class="dur"><span><b>Duration of the Test : 2 hours (120 minutes) *</b></span><span><b>Maximum Marks : 120</b></span></div>
+    <div class="dur"><span><b>Duration of the Test : ${TOTAL_EXAM_SECONDS / 60} minutes *</b></span><span><b>Maximum Marks : ${QUESTIONS.length}</b></span></div>
     <div class="cols">
       <ol>
-        <li>This Question Booklet (QB) contains 120 (One hundred and twenty) Multiple Choice Questions across five sections, with space for rough work at the end.</li>
+        <li>This Question Booklet (QB) contains ${QUESTIONS.length} Multiple Choice Questions in the section Current Affairs including General Knowledge, with space for rough work at the end.</li>
         <li>You have to answer all questions on the computer-based test interface. Each question has four options (A), (B), (C) and (D); exactly one option is the most appropriate answer.</li>
         <li>No clarification on the QB shall be sought on any matter from anyone. In case of any discrepancy such as printing error or missing pages, report it to the invigilator.</li>
       </ol>
       <ol start="4">
-        <li>The QB is for the Undergraduate Programme for 120 marks. Every <b>Right Answer</b> secures 1 mark. Every <b>Wrong Answer</b> results in the deduction of 0.25 mark. There shall be no deduction for <b>Unattempted Questions</b>.</li>
+        <li>The QB is for the Undergraduate Programme for ${QUESTIONS.length} marks. Every <b>Right Answer</b> secures 1 mark. Every <b>Wrong Answer</b> results in the deduction of 0.25 mark. There shall be no deduction for <b>Unattempted Questions</b>.</li>
         <li>You may retain the QB after the test.</li>
         <li>Electronic devices, switching tabs or leaving full-screen mode during the live attempt are recorded and may lead to automatic submission.</li>
       </ol>
@@ -117,7 +118,7 @@ export function buildPaperHtml({ mode, QUESTIONS, CLAT_SECTIONS, candidate, resu
     <div class="section">
       <div class="sech">RESULT &amp; ANALYTICS</div>
       <table class="tbl"><tr><th>Score</th><th>Correct</th><th>Wrong</th><th>Unattempted</th><th>Accuracy</th><th>Time Taken</th></tr>
-        <tr><td><b>${result.finalScore.toFixed(2)} / 120</b></td><td>${result.totalCorrect}</td><td>${result.totalWrong}</td><td>${result.totalUnattempted}</td><td>${result.accuracy}%</td><td>${fmtDur(meta?.timeTakenSeconds)}</td></tr></table>
+        <tr><td><b>${result.finalScore.toFixed(2)} / ${QUESTIONS.length}</b></td><td>${result.totalCorrect}</td><td>${result.totalWrong}</td><td>${result.totalUnattempted}</td><td>${result.accuracy}%</td><td>${fmtDur(meta?.timeTakenSeconds)}</td></tr></table>
       <h3>Section-wise Performance</h3>
       <table class="tbl"><tr><th>Section</th><th>Total</th><th>Attempted</th><th>Correct</th><th>Wrong</th><th>Accuracy</th><th>Score</th></tr>
         ${result.sectionScores.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.total}</td><td>${s.attempted}</td><td>${s.correct}</td><td>${s.wrong}</td><td>${s.accuracy}%</td><td>${s.score.toFixed(2)}</td></tr>`).join('')}</table>

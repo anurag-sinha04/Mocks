@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CLAT MOCK-1 — Core logic  (js/main.js, loaded by js/app.js)
+   CLAT GK SECTION TEST — Core logic  (js/main.js, loaded by js/app.js)
    ========================================================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -39,10 +39,10 @@ let annotations = {};
 let qTime = [];
 let violations = [];
 let lastSwitchPerf = performance.now();
-let viewMode = 'split'; // 'split' | 'booklet'
+let viewMode = 'booklet'; // 'split' | 'booklet'
 let bookletSectionId = null, bookletObserver = null;
 let pen = { mode: 'off', color: 'yellow' };
-let warned = { 15: false, 5: false, 1: false };
+let warned = { 5: false, 2: false, 1: false };
 
 let activeRec = null;          // latest Firestore record of this candidate
 let attemptsList = [];         // all attempts incl. latest completed one
@@ -66,7 +66,7 @@ function resetExamState() {
   violations = [];
   bookletSectionId = null;
   pen = { mode: 'off', color: 'yellow' };
-  warned = { 15: false, 5: false, 1: false };
+  warned = { 5: false, 2: false, 1: false };
   lastSwitchPerf = performance.now();
 }
 resetExamState();
@@ -359,7 +359,7 @@ regForm?.addEventListener('submit', async (e) => {
       updateDoc(ref, { lastLoginPhotoDataUrl: livePhoto, lastLoginAt: serverTimestamp() }).catch(() => {});
 
       if (data.status === 'completed') {
-        showToast('You have already attempted CLAT MOCK-1. Showing your scorecard.', 'info');
+        showToast('You have already attempted CLAT GK SECTION TEST. Showing your scorecard.', 'info');
         showCompletedScorecard(data);
       } else if (data.status === 'in_progress' && data.examStartedAt) {
         activeRec = data;
@@ -381,7 +381,7 @@ regForm?.addEventListener('submit', async (e) => {
     }
 
     const payload = {
-      candidateUid: currentUser?.uid || 'guest', examTitle: 'CLAT MOCK-1',
+      candidateUid: currentUser?.uid || 'guest', examTitle: 'CLAT GK SECTION TEST',
       name, mobile, email, emailLower, photoDataUrl: livePhoto,
       status: 'registered', attemptNo: 1, history: [],
       createdAt: serverTimestamp(), startedAt: new Date().toISOString(),
@@ -517,7 +517,7 @@ function startExamTimer() { clearInterval(timerInterval); tick(); timerInterval 
 function tick() {
   remainingSeconds = computeRemaining();
   updateTimerDisplay();
-  [15, 5, 1].forEach((m) => {
+  [5, 2, 1].forEach((m) => {
     if (!warned[m] && remainingSeconds <= m * 60 && remainingSeconds > 0) {
       warned[m] = true;
       showToast(`${m} minute${m > 1 ? 's' : ''} remaining!`, 'warning');
@@ -525,7 +525,7 @@ function tick() {
   });
   if (remainingSeconds <= 0 && !examSubmitted) {
     clearInterval(timerInterval);
-    showToast('Time is up! Auto-submitting CLAT MOCK-1...', 'warning');
+    showToast('Time is up! Auto-submitting CLAT GK SECTION TEST...', 'warning');
     finalizeAndSubmitExam(true);
   }
 }
@@ -536,8 +536,8 @@ function updateTimerDisplay() {
   display.textContent = formatTimer(remainingSeconds);
   box.classList.remove('border-white/20', 'border-amber-400', 'border-red-500', 'bg-red-950');
   display.classList.remove('text-white', 'text-amber-300', 'text-red-300');
-  if (remainingSeconds <= 300) { box.classList.add('border-red-500', 'bg-red-950'); display.classList.add('text-red-300'); }
-  else if (remainingSeconds <= 900) { box.classList.add('border-amber-400'); display.classList.add('text-amber-300'); }
+  if (remainingSeconds <= 120) { box.classList.add('border-red-500', 'bg-red-950'); display.classList.add('text-red-300'); }
+  else if (remainingSeconds <= 300) { box.classList.add('border-amber-400'); display.classList.add('text-amber-300'); }
   else { box.classList.add('border-white/20'); display.classList.add('text-white'); }
 }
 
@@ -809,9 +809,9 @@ function renderQuestionPalette() {
   let start = sec.startQ - 1, end = sec.endQ - 1;
   if (paletteShowAll) {
     start = 0; end = N - 1;
-    set('palette-scope-subtitle', 'Showing All 120 Questions'); set('btn-palette-scope-toggle', 'Active Section');
+    set('palette-scope-subtitle', `Showing All ${N} Questions`); set('btn-palette-scope-toggle', 'Active Section');
   } else {
-    set('palette-scope-subtitle', `${sec.shortName} (Q${sec.startQ}–Q${sec.endQ})`); set('btn-palette-scope-toggle', 'View All 120');
+    set('palette-scope-subtitle', `${sec.shortName} (Q${sec.startQ}–Q${sec.endQ})`); set('btn-palette-scope-toggle', `View All ${N}`);
   }
   const html = [];
   for (let i = start; i <= end; i++) {
@@ -1125,7 +1125,7 @@ function renderAnalyticsAndReview(r, meta, att) {
   $('review-filter-section').addEventListener('change', draw);
   sec.querySelectorAll('[data-view-attempt]').forEach((b) => b.addEventListener('click', () => { viewAttempt(Number(b.dataset.viewAttempt)); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
 
-  const paper = (mode) => openPrintWindow(buildPaperHtml({ mode, QUESTIONS, CLAT_SECTIONS, candidate, result: r, meta, rec: att, insights, timeRows, title: 'CLAT MOCK-1' }));
+  const paper = (mode) => openPrintWindow(buildPaperHtml({ mode, QUESTIONS, CLAT_SECTIONS, candidate, result: r, meta, rec: att, insights, timeRows, title: 'CLAT GK SECTION TEST' }));
   $('btn-dl-paper').addEventListener('click', () => paper('paper'));
   $('btn-dl-annotated').addEventListener('click', () => paper('annotated'));
   $('btn-dl-full').addEventListener('click', () => paper('full'));
@@ -1258,7 +1258,7 @@ function exportScoreboardCsv() {
   });
   const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = `CLAT_MOCK_1_Leaderboard_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.href = url; a.download = `CLAT_GK_Leaderboard_${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
 $('btn-export-csv-modal')?.addEventListener('click', exportScoreboardCsv);
@@ -1275,7 +1275,7 @@ function applyBranding() {
   const sbLabel = sbBtn?.querySelector('span'); if (sbLabel) sbLabel.textContent = 'Leaderboard';
 
   const h2 = modalScoreboard?.querySelector('h2');
-  if (h2) h2.textContent = 'CLAT MOCK-1 — Leaderboard';
+  if (h2) h2.textContent = 'CLAT GK SECTION TEST — Leaderboard';
   const sub = modalScoreboard?.querySelector('p'); if (sub) sub.textContent = 'Top candidates ranked by best score';
 
   const sc = $('screen-scorecard');
@@ -1286,12 +1286,12 @@ function applyBranding() {
   });
 
   const notice = document.querySelector('#screen-registration main > div');
-  if (notice) notice.innerHTML = '<span class="font-bold">Candidate Verification Notice:</span> Enter your exact details and click a <span class="font-semibold">live photograph</span> before starting <span class="font-semibold">CLAT MOCK-1</span>. Attempt on a <span class="font-semibold">computer in full-screen mode</span>. Already registered? Enter the same mobile and email to log in and continue or re-attempt.';
+  if (notice) notice.innerHTML = '<span class="font-bold">Candidate Verification Notice:</span> Enter your exact details and click a <span class="font-semibold">live photograph</span> before starting <span class="font-semibold">CLAT GK SECTION TEST</span>. Attempt on a <span class="font-semibold">computer in full-screen mode</span>. Already registered? Enter the same mobile and email to log in and continue or re-attempt.';
 
   const sp = submitConfirmModal?.querySelector('p.text-xs.text-slate-600');
   if (sp) sp.textContent = 'Once submitted, you cannot modify your responses. Your score (+1 / -0.25) will be calculated immediately and you can review every question.';
   const rb = document.querySelector('#screen-registration form .bg-slate-50.border-t p');
-  if (rb) rb.innerHTML = 'By registering, your details &amp; live photo will be recorded for <span class="font-semibold text-slate-700">CLAT MOCK-1</span>.';
+  if (rb) rb.innerHTML = 'By registering, your details &amp; live photo will be recorded for <span class="font-semibold text-slate-700">CLAT GK SECTION TEST</span>.';
 }
 
 /* =========================================================================
