@@ -38,7 +38,7 @@ let annotations = {};
 let qTime = [];
 let violations = [];
 let lastSwitchPerf = performance.now();
-let viewMode = 'booklet'; // 'split' | 'booklet'
+let viewMode = 'split'; // 'split' | 'booklet'
 let bookletSectionId = null, bookletObserver = null;
 let pen = { mode: 'off', color: 'yellow' };
 let warned = { 5: false, 2: false, 1: false };
