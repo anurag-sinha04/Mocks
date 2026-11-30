@@ -18,7 +18,7 @@ export function checkDevice() {
     window.matchMedia?.('(pointer: coarse)').matches && !window.matchMedia?.('(any-pointer: fine)').matches;
   const tiny = Math.min(screen.width, screen.height) < 600;
 
-  if (!(mobileUA || ipadOS || touchOnly || tiny)) return false;
+  if (!( ipadOS || touchOnly || tiny)) return false;
 
   document.body.className = 'bg-slate-950 min-h-screen flex items-center justify-center p-6';
   document.body.innerHTML = `
