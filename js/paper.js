@@ -160,7 +160,7 @@ body{font-family:'Times New Roman',Times,serif;color:#000;font-size:11pt;line-he
 .sech{text-align:center;font-weight:bold;font-size:13pt;margin:4px 0 14px;letter-spacing:.5px}
 .passage{text-align:justify;margin:10px 0 14px;font-size:10.5pt}.passage p{margin:0 0 6px}
 .pno{font-weight:bold}.src{font-style:italic;font-size:9.5pt;margin-top:4px}
-.q{margin:12px 0;page-break-inside:avoid;font-size:10.5pt}.qn{font-weight:bold}
+.q{margin:12px 0;page-break-inside:avoid;font-size:10.5pt}.qn{font-weight:bold}.qt{white-space:pre-line}
 .opts{margin:3px 0 0 22px}.opts.two{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}.opt{margin:1px 0}
 .ok{font-weight:bold;color:#047857}.bad{font-weight:bold;color:#b91c1c}
 .ans{margin:4px 0 0 22px;font:9pt Arial,sans-serif;color:#444}

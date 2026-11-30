@@ -75,3 +75,6 @@ body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-
 
 .pen-btn-active { background: #0f294d !important; color: #fff !important; border-color: #0f294d !important; }
 .pen-dot-active { outline: 2px solid #0f294d; outline-offset: 2px; }
+
+/* keep line breaks written as \n inside question text */
+#question-text, .bk-qtext { white-space: pre-line; }

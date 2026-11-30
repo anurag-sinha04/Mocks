@@ -5,7 +5,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebas
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import {
   getFirestore, collection, doc, setDoc, updateDoc, getDocFromServer,
-  getDocs, query, where, limit, onSnapshot, serverTimestamp
+  getDocs, query, where, limit, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 import { firebaseConfig, COLLECTION_NAME, isFirebaseConfigured } from "./firebase-config.js";
@@ -22,8 +22,7 @@ const N = QUESTIONS.length;
 /* =========================================================================
    1. STATE
    ========================================================================= */
-let db = null, currentUser = null, firebaseReady = false, unsubscribeScoreboard = null;
-let allScoreboardRecords = [];
+let db = null, currentUser = null, firebaseReady = false;
 
 let candidate = emptyCandidate();
 function emptyCandidate() { return { name: '', mobile: '', email: '', photoDataUrl: '' }; }
@@ -120,19 +119,10 @@ async function initFirebase() {
     db = getFirestore(app);
     currentUser = (await signInAnonymously(getAuth(app))).user;
     firebaseReady = true;
-    subscribeToScoreboard();
   } catch (err) {
     console.error('Init error:', err);
     showToast('Could not connect to the server. Check your internet and refresh.', 'error');
   }
-}
-
-function subscribeToScoreboard() {
-  unsubscribeScoreboard?.();
-  unsubscribeScoreboard = onSnapshot(attemptsCol(), (snap) => {
-    allScoreboardRecords = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    renderAllScoreboards();
-  }, (e) => console.error('Leaderboard error:', e));
 }
 
 const serverNow = () => syncServerMs + (performance.now() - syncPerf);
@@ -950,7 +940,9 @@ async function finalizeAndSubmitExam(auto = false) {
 
   let d = null;
   if (saved) { try { d = (await getDocFromServer(recRef())).data(); } catch (e) { /* fall back */ } }
-  showCompletedScorecard(d && d.status === 'completed' ? d : { ...activeRec, ...updates });
+  const finalRec = d && d.status === 'completed' ? d : { ...activeRec, ...updates };
+  syncLeaderboard(finalRec);
+  showCompletedScorecard(finalRec);
 }
 
 /* =========================================================================
@@ -1041,7 +1033,6 @@ function renderScorecard(result, meta, att) {
   }).join('');
 
   renderAnalyticsAndReview(result, meta, att);
-  renderAllScoreboards();
 }
 
 function renderAnalyticsAndReview(r, meta, att) {
@@ -1186,83 +1177,72 @@ function injectScorecardButtons() {
 }
 
 /* =========================================================================
-   10. LEADERBOARD (best attempt, masked contact details)
+   10. FIREBASE LEADERBOARD  (no screen — data only, collection: "leaderboard")
+   One document per candidate (doc id = mobile). Fields:
+     rank, name, mobile, email, totalAttempts, bestScore, bestAccuracy,
+     bestTimeSeconds, bestAttemptNo, latestScore, attempts[] (attempt-wise marks)
    ========================================================================= */
-const bestOf = (r) => (r.bestScore != null ? Number(r.bestScore) : r.status === 'completed' && r.score != null ? Number(r.score) : null);
+const LEADERBOARD_COLLECTION = 'leaderboard';
 
-function sortRecords(records) {
-  return [...records].sort((a, b) => {
-    const as = bestOf(a), bs = bestOf(b);
-    if (as !== null && bs === null) return -1;
-    if (as === null && bs !== null) return 1;
-    if (as !== null && bs !== null) {
-      if (bs !== as) return bs - as;
-      return (Number(a.bestTime ?? a.timeTakenSeconds) || 99999) - (Number(b.bestTime ?? b.timeTakenSeconds) || 99999);
-    }
-    return new Date(b.startedAt || 0) - new Date(a.startedAt || 0);
-  });
-}
-
-function renderScoreboardTable(tbodyId, searchValue, filterValue) {
-  const tbody = $(tbodyId);
-  if (!tbody) return;
-  const q = (searchValue || '').trim().toLowerCase();
-  const list = sortRecords(allScoreboardRecords).filter((r) => (filterValue === 'all' || r.status === filterValue) && (!q || (r.name || '').toLowerCase().includes(q)));
-  if (!list.length) { tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-10 text-center text-slate-400 text-sm">No candidates match your current view yet.</td></tr>'; return; }
-
-  let rank = 0;
-  tbody.innerHTML = list.map((rec) => {
-    const best = bestOf(rec);
-    const rankDisplay = best !== null ? `#${++rank}` : '—';
-    const meta = { completed: ['Completed', 'bg-emerald-50 text-emerald-700 border-emerald-200'], in_progress: ['In Progress', 'bg-amber-50 text-amber-800 border-amber-200'], registered: ['Registered', 'bg-blue-50 text-blue-700 border-blue-200'] }[rec.status] || [rec.status || 'Registered', 'bg-slate-100 text-slate-600 border-slate-200'];
-    const me = candidate.mobile && rec.id === candidate.mobile;
-    const fb = `https://placehold.co/80x80/1e3a8a/ffffff?text=${encodeURIComponent((rec.name || 'U').charAt(0).toUpperCase())}`;
-    return `<tr class="${me ? 'bg-blue-50/60' : 'hover:bg-slate-50/70'}">
-      <td class="px-4 py-3 text-center font-extrabold">${rankDisplay}</td>
-      <td class="px-4 py-3"><div class="flex items-center gap-3"><img src="${rec.photoDataUrl || fb}" onerror="this.onerror=null;this.src='${fb}';" alt="" class="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100" />
-        <div class="min-w-0"><div class="font-bold text-slate-900 flex items-center gap-1.5"><span class="truncate max-w-[160px]">${esc(rec.name || 'Unnamed')}</span>${me ? '<span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold">YOU</span>' : ''}</div>
-        <div class="text-[11px] text-slate-400">Attempt ${rec.attemptNo || 1}</div></div></div></td>
-      <td class="px-4 py-3"><div class="font-medium text-slate-800">${esc(maskMobile(rec.mobile || '-'))}</div><div class="text-xs text-slate-500 truncate max-w-[190px]">${esc(maskEmail(rec.email || '-'))}</div></td>
-      <td class="px-4 py-3 text-center"><span class="inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${meta[1]}">${meta[0]}</span></td>
-      <td class="px-4 py-3 text-center font-extrabold">${best !== null ? best.toFixed(2) : '—'}</td>
-      <td class="px-4 py-3 text-center font-semibold">${best !== null ? `${rec.bestAccuracy ?? rec.accuracy ?? 0}%` : '—'}</td>
-      <td class="px-4 py-3 text-right font-mono text-xs text-slate-600">${best !== null ? formatDurationHuman(rec.bestTime ?? rec.timeTakenSeconds) : '—'}</td></tr>`;
-  }).join('');
-}
-
-function renderAllScoreboards() {
-  const badge = $('scoreboard-count-badge'); if (badge) badge.textContent = allScoreboardRecords.length;
-  renderScoreboardTable('modal-scoreboard-tbody', $('modal-scoreboard-search')?.value, $('modal-scoreboard-filter')?.value || 'all');
-  renderScoreboardTable('inline-scoreboard-tbody', $('inline-scoreboard-search')?.value, $('inline-scoreboard-filter')?.value || 'all');
-}
-
-const modalScoreboard = $('modal-scoreboard');
-$('btn-open-scoreboard')?.addEventListener('click', () => { renderAllScoreboards(); modalScoreboard?.classList.remove('hidden'); });
-$('btn-close-scoreboard')?.addEventListener('click', () => modalScoreboard?.classList.add('hidden'));
-modalScoreboard?.addEventListener('click', (e) => { if (e.target === modalScoreboard) modalScoreboard.classList.add('hidden'); });
-['modal-scoreboard-search', 'inline-scoreboard-search'].forEach((id) => { const el = $(id); if (el) el.placeholder = 'Search by candidate name...'; });
-['modal-scoreboard-search', 'modal-scoreboard-filter', 'inline-scoreboard-search', 'inline-scoreboard-filter'].forEach((id) => {
-  $(id)?.addEventListener('input', renderAllScoreboards); $(id)?.addEventListener('change', renderAllScoreboards);
+const attemptSummary = (a) => ({
+  attemptNo: a.attemptNo || 1,
+  score: Number(a.score ?? 0),
+  correct: a.correct ?? 0,
+  wrong: a.wrong ?? 0,
+  unattempted: a.unattempted ?? 0,
+  accuracy: a.accuracy ?? 0,
+  timeTakenSeconds: a.timeTakenSeconds ?? 0,
+  completedAt: a.completedAt || null,
+  warnings: (a.violations || []).length
 });
 
-function exportScoreboardCsv() {
-  const sorted = sortRecords(allScoreboardRecords);
-  if (!sorted.length) { showToast('No records to export yet.', 'warning'); return; }
-  const headers = ['Rank', 'Name', 'Mobile', 'Email', 'Status', 'Attempts', 'Best Score', 'Best Accuracy (%)', 'Best Time (s)', 'Registered At'];
-  let rank = 0;
-  const rows = sorted.map((r) => {
-    const b = bestOf(r);
-    return [b !== null ? ++rank : '', r.name || '', r.mobile || '', r.email || '', r.status || '', r.attemptNo || 1,
-      b !== null ? b.toFixed(2) : '', r.bestAccuracy ?? r.accuracy ?? '', r.bestTime ?? r.timeTakenSeconds ?? '', r.startedAt || '']
-      .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',');
+async function recomputeRanks() {
+  const snap = await getDocs(collection(db, LEADERBOARD_COLLECTION));
+  const rows = snap.docs.map((d) => ({ ref: d.ref, ...d.data() }));
+  rows.sort((x, y) => (y.bestScore - x.bestScore) || ((x.bestTimeSeconds || 0) - (y.bestTimeSeconds || 0)));
+
+  const updates = [];
+  let prev = null, rank = 0;
+  rows.forEach((r, i) => {
+    if (!prev || r.bestScore !== prev.bestScore || (r.bestTimeSeconds || 0) !== (prev.bestTimeSeconds || 0)) rank = i + 1;
+    prev = r;
+    if (r.rank !== rank) updates.push([r.ref, rank]);
   });
-  const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = `CLAT_GK_Leaderboard_${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  for (let i = 0; i < updates.length; i += 400) {
+    const batch = writeBatch(db);
+    updates.slice(i, i + 400).forEach(([ref, rk]) => batch.update(ref, { rank: rk }));
+    await batch.commit();
+  }
 }
-$('btn-export-csv-modal')?.addEventListener('click', exportScoreboardCsv);
-$('btn-export-csv-inline')?.addEventListener('click', exportScoreboardCsv);
+
+async function syncLeaderboard(rec) {
+  if (!firebaseReady || !candidate.mobile) return;
+  try {
+    const attempts = [...(rec.history || []), snapshotOf(rec)]
+      .filter((a) => a.score != null)
+      .map(attemptSummary);
+    if (!attempts.length) return;
+    const best = [...attempts].sort((x, y) => (y.score - x.score) || (x.timeTakenSeconds - y.timeTakenSeconds))[0];
+
+    await setDoc(doc(db, LEADERBOARD_COLLECTION, candidate.mobile), {
+      name: rec.name || candidate.name,
+      mobile: candidate.mobile,
+      email: rec.email || candidate.email,
+      totalAttempts: attempts.length,
+      bestScore: best.score,
+      bestAccuracy: best.accuracy,
+      bestTimeSeconds: best.timeTakenSeconds,
+      bestAttemptNo: best.attemptNo,
+      latestScore: attempts[attempts.length - 1].score,
+      attempts,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+
+    await recomputeRanks();
+  } catch (e) {
+    console.warn('Leaderboard sync failed:', e);
+  }
+}
 
 /* =========================================================================
    11. BRANDING CLEAN-UP (removes "Firebase / Synced / Real-time" wording)
@@ -1271,15 +1251,7 @@ function applyBranding() {
   $('firebase-status-badge')?.remove();
   $('passage-placeholder-note')?.classList.add('hidden');
 
-  const sbBtn = $('btn-open-scoreboard');
-  const sbLabel = sbBtn?.querySelector('span'); if (sbLabel) sbLabel.textContent = 'Leaderboard';
-
-  const h2 = modalScoreboard?.querySelector('h2');
-  if (h2) h2.textContent = 'CLAT GK SECTION TEST — Leaderboard';
-  const sub = modalScoreboard?.querySelector('p'); if (sub) sub.textContent = 'Top candidates ranked by best score';
-
   const sc = $('screen-scorecard');
-  sc?.querySelectorAll('h3').forEach((h) => { if (/Firebase/i.test(h.textContent)) h.textContent = 'Leaderboard'; });
   sc?.querySelectorAll('p').forEach((p) => { if (/Firebase/i.test(p.textContent)) p.textContent = 'Evaluated result with detailed performance analysis'; });
   sc?.querySelectorAll('span').forEach((s) => {
     if (/Exam Submitted/i.test(s.textContent)) s.textContent = 'Exam Submitted';
