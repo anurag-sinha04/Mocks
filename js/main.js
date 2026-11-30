@@ -38,7 +38,7 @@ let annotations = {};
 let qTime = [];
 let violations = [];
 let lastSwitchPerf = performance.now();
-let viewMode = 'booklet'; // 'split' | 'booklet'
+let viewMode = 'split'; // 'split' | 'booklet'
 let bookletSectionId = null, bookletObserver = null;
 let pen = { mode: 'off', color: 'yellow' };
 let warned = { 5: false, 2: false, 1: false };
@@ -490,6 +490,8 @@ function handleViolation(type) {
 function launchExamInterface() {
   $('exam-candidate-photo').src = candidate.photoDataUrl;
   $('exam-candidate-name').textContent = candidate.name;
+  viewMode = 'split';
+  bookletSectionId = null;
   showScreen('screen-exam');
   injectExamToolbar();
   setupBooklet();
@@ -580,12 +582,26 @@ function injectExamToolbar() {
     annotations[pid] = [];
     rerenderPassages(); scheduleSave();
   });
-  $('view-toggle').addEventListener('change', (e) => {
-    viewMode = e.target.checked ? 'booklet' : 'split';
-    bookletSectionId = null;
-    applyViewVisibility();
-    goToQuestion(currentQuestionIndex);
-  });
+  $('view-toggle').addEventListener('change', (e) => setView(e.target.checked ? 'booklet' : 'split'));
+
+  // ---- View icons in the top header (Split | Booklet) ----
+  if (!$('header-view-icons')) {
+    const icons = document.createElement('div');
+    icons.id = 'header-view-icons';
+    icons.className = 'flex items-center rounded-xl bg-white/10 border border-white/20 p-0.5';
+    icons.innerHTML = `
+      <button type="button" data-view="split" title="Split view (passage left, question right)" class="view-icon-btn px-2.5 py-1.5 rounded-lg text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="12" y1="4" x2="12" y2="20"></line></svg>
+        <span class="hidden xl:inline">Split</span>
+      </button>
+      <button type="button" data-view="booklet" title="Booklet view (full passage with all questions)" class="view-icon-btn px-2.5 py-1.5 rounded-lg text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+        <span class="hidden xl:inline">Booklet</span>
+      </button>`;
+    $('btn-open-submit-modal').insertAdjacentElement('beforebegin', icons);
+    icons.querySelectorAll('.view-icon-btn').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+  }
+  updateViewIcons();
   updatePenUI();
 }
 
@@ -720,11 +736,28 @@ function setupBooklet() {
   });
 }
 
+function setView(mode) {
+  if (viewMode === mode) return;
+  viewMode = mode;
+  bookletSectionId = null;
+  applyViewVisibility();
+  goToQuestion(currentQuestionIndex);
+}
+
+function updateViewIcons() {
+  document.querySelectorAll('#header-view-icons .view-icon-btn').forEach((b) => {
+    const on = b.dataset.view === viewMode;
+    b.classList.toggle('bg-white/30', on);
+    b.classList.toggle('shadow-inner', on);
+  });
+}
+
 function applyViewVisibility() {
   const booklet = viewMode === 'booklet';
   splitEl.classList.toggle('hidden', booklet);
   bookletEl.classList.toggle('hidden', !booklet);
   const t = $('view-toggle'); if (t) t.checked = booklet;
+  updateViewIcons();
 }
 
 function bookletQuestionInner(i) {
