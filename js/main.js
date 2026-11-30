@@ -349,7 +349,7 @@ regForm?.addEventListener('submit', async (e) => {
       updateDoc(ref, { lastLoginPhotoDataUrl: livePhoto, lastLoginAt: serverTimestamp() }).catch(() => {});
 
       if (data.status === 'completed') {
-        showToast('You have already attempted CLAT GK SECTION TEST. Showing your scorecard.', 'info');
+        showToast('You have already attempted CLAT GK SECTION TEST 1. Showing your scorecard.', 'info');
         showCompletedScorecard(data);
       } else if (data.status === 'in_progress' && data.examStartedAt) {
         activeRec = data;
