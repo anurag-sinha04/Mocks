@@ -49,19 +49,28 @@ function offsetIn(pEl, node, off) {
  *   setAnns(passageId, array),
  *   onChange()
  * }
+ * Returns applyNow(): applies the pen to the text that is currently selected.
  */
 export function attachPen(root, api) {
-  if (!root) return;
+  if (!root) return () => {};
 
-  root.addEventListener('mouseup', () => {
+  // the root can itself be the passage element (split view) or contain several (booklet view)
+  const passageEls = () => {
+    const list = [...root.querySelectorAll('.passage-text')];
+    if (root.matches && root.matches('.passage-text')) list.unshift(root);
+    return list;
+  };
+
+  const applyNow = () => {
     const pen = api.getPen();
     if (pen.mode !== 'highlight' && pen.mode !== 'underline') return;
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+    if (!(root.contains(sel.anchorNode) || root.contains(sel.focusNode))) return;
     const range = sel.getRangeAt(0);
 
     const added = {};
-    root.querySelectorAll('.passage-text').forEach((pt) => {
+    passageEls().forEach((pt) => {
       const pid = pt.dataset.passage;
       pt.querySelectorAll('p[data-p]').forEach((pEl) => {
         if (!range.intersectsNode(pEl)) return;
@@ -81,11 +90,14 @@ export function attachPen(root, api) {
     ids.forEach((pid) => api.setAnns(pid, [...api.getAnns(pid), ...added[pid]]));
     sel.removeAllRanges();
     api.onChange();
-  });
+  };
+
+  // listen on the whole document so releasing the mouse outside the box still counts
+  document.addEventListener('mouseup', () => applyNow());
 
   root.addEventListener('click', (e) => {
     if (api.getPen().mode !== 'erase') return;
-    const span = e.target.closest?.('.ann');
+    const span = e.target.closest && e.target.closest('.ann');
     if (!span) return;
     const pEl = span.closest('p[data-p]');
     const pt = span.closest('.passage-text');
@@ -95,4 +107,6 @@ export function attachPen(root, api) {
     api.setAnns(pid, api.getAnns(pid).filter((x) => !(x.p === pi && x.s < b && x.e > a)));
     api.onChange();
   });
+
+  return applyNow;
 }

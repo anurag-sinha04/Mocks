@@ -38,7 +38,7 @@ let annotations = {};
 let qTime = [];
 let violations = [];
 let lastSwitchPerf = performance.now();
-let viewMode = 'split'; // 'split' | 'booklet'
+let viewMode = 'booklet'; // 'split' | 'booklet'
 let bookletSectionId = null, bookletObserver = null;
 let pen = { mode: 'off', color: 'yellow' };
 let warned = { 5: false, 2: false, 1: false };
@@ -561,14 +561,18 @@ function injectExamToolbar() {
     </div>`;
   nav.appendChild(bar);
 
+  // keep the text selection when a toolbar button is pressed
+  bar.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
   bar.querySelectorAll('.pen-btn').forEach((b) => b.addEventListener('click', () => {
     pen.mode = pen.mode === b.dataset.pen ? 'off' : b.dataset.pen;
     updatePenUI();
+    penAppliers.forEach((f) => f()); // apply straight away if text is already selected
   }));
   bar.querySelectorAll('.pen-dot').forEach((b) => b.addEventListener('click', () => {
     pen.color = b.dataset.color;
     if (pen.mode === 'off' || pen.mode === 'erase') pen.mode = 'highlight';
     updatePenUI();
+    penAppliers.forEach((f) => f());
   }));
   $('pen-clear').addEventListener('click', () => {
     const pid = QUESTIONS[currentQuestionIndex].passageId;
@@ -614,6 +618,7 @@ function rerenderPassages() {
   });
 }
 
+const penAppliers = [];
 const penApi = {
   getPen: () => pen,
   getAnns: (pid) => annotations[pid] || [],
@@ -702,8 +707,8 @@ function setupBooklet() {
   bookletEl.className = 'hidden flex-1 overflow-y-auto bg-slate-200 p-3 sm:p-5 custom-scroll';
   splitEl.insertAdjacentElement('afterend', bookletEl);
 
-  attachPen($('passage-body'), penApi);
-  attachPen(bookletEl, penApi);
+  penAppliers.push(attachPen($('passage-body'), penApi));
+  penAppliers.push(attachPen(bookletEl, penApi));
 
   bookletEl.addEventListener('click', (e) => {
     const opt = e.target.closest('.bk-opt');
@@ -1177,12 +1182,14 @@ function injectScorecardButtons() {
 }
 
 /* =========================================================================
-   10. FIREBASE LEADERBOARD  (no screen — data only, collection: "leaderboard")
+   10. FIREBASE LEADERBOARD  (no screen — data only)
    One document per candidate (doc id = mobile). Fields:
      rank, name, mobile, email, totalAttempts, bestScore, bestAccuracy,
      bestTimeSeconds, bestAttemptNo, latestScore, attempts[] (attempt-wise marks)
    ========================================================================= */
-const LEADERBOARD_COLLECTION = 'leaderboard';
+// Path:  <COLLECTION_NAME> / leaderboard / rankings / <mobile>
+const rankingsCol = () => collection(db, COLLECTION_NAME, 'leaderboard', 'rankings');
+const rankingRef = (mobile) => doc(db, COLLECTION_NAME, 'leaderboard', 'rankings', mobile);
 
 const attemptSummary = (a) => ({
   attemptNo: a.attemptNo || 1,
@@ -1197,7 +1204,7 @@ const attemptSummary = (a) => ({
 });
 
 async function recomputeRanks() {
-  const snap = await getDocs(collection(db, LEADERBOARD_COLLECTION));
+  const snap = await getDocs(rankingsCol());
   const rows = snap.docs.map((d) => ({ ref: d.ref, ...d.data() }));
   rows.sort((x, y) => (y.bestScore - x.bestScore) || ((x.bestTimeSeconds || 0) - (y.bestTimeSeconds || 0)));
 
@@ -1224,7 +1231,7 @@ async function syncLeaderboard(rec) {
     if (!attempts.length) return;
     const best = [...attempts].sort((x, y) => (y.score - x.score) || (x.timeTakenSeconds - y.timeTakenSeconds))[0];
 
-    await setDoc(doc(db, LEADERBOARD_COLLECTION, candidate.mobile), {
+    await setDoc(rankingRef(candidate.mobile), {
       name: rec.name || candidate.name,
       mobile: candidate.mobile,
       email: rec.email || candidate.email,

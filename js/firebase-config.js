@@ -14,8 +14,9 @@ export const firebaseConfig = {
   measurementId: "G-RH9YW7SFB0"
 };
 
-// Firestore collection: one document per candidate, document ID = mobile number
-export const COLLECTION_NAME = "clat_gk_attempts";
+// Firestore collection for THIS test. For another test, copy the project and change this
+// name (e.g. "clat_gk02", "clat_english01"). Candidates AND the leaderboard live inside it.
+export const COLLECTION_NAME = "clat_gk01";
 
 export function isFirebaseConfigured() {
   const key = String(firebaseConfig.apiKey || "");
