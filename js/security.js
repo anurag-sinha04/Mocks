@@ -12,7 +12,7 @@
 /* ---------------- Device check ---------------- */
 export function checkDevice() {
   const ua = navigator.userAgent || '';
-  const mobileUA = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|BlackBerry|Opera Mini|Tablet/i.test(ua);
+  const mobileUA = /iPhone|iPad|iPod|Mobile|Windows Phone|BlackBerry|Opera Mini|Tablet/i.test(ua);
   const ipadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   const touchOnly =
     window.matchMedia?.('(pointer: coarse)').matches && !window.matchMedia?.('(any-pointer: fine)').matches;
